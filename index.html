@@ -58,7 +58,7 @@ ul{margin:0;padding-left:18px;font-size:13px;color:var(--muted);display:flex;fle
 <div class="wrap">
   <header>
     <h1>Morning Scan</h1>
-    <p>Buy-the-winner and Upbit fade. Reads Bybit and Upbit public prices. Places no orders. Not financial advice.</p>
+    <p>Buy-the-winner and Upbit fade. Reads Bybit and Upbit public prices. Places no orders. Not financial advice. Version 3 (28 Nov).</p>
   </header>
 
   <section class="card">
@@ -70,8 +70,8 @@ ul{margin:0;padding-left:18px;font-size:13px;color:var(--muted);display:flex;fle
     <div class="status" id="status">Tap Run scans. Best at 08:00 to 08:15 Melbourne.</div>
   </section>
 
-  <section class="card" id="winner" hidden></section>
   <section class="card" id="upbit" hidden></section>
+  <section class="card" id="winner" hidden></section>
 
   <section class="card">
     <h2>Rules</h2>
@@ -272,11 +272,13 @@ $('run').addEventListener('click',async()=>{
   try{localStorage.setItem('bal',String(bal))}catch(e){}
   btn.disabled=true;btn.textContent='Scanning…';stat.classList.remove('err');
   const set=t=>stat.textContent=t;
-  try{
-    const w=await winnerScan(bal,set);renderWinner(w);
-    const u=await upbitScan(bal,set);renderUpbit(u);
-    set('Scanned '+show(Date.now())+' Melbourne.');
-  }catch(e){stat.classList.add('err');set(e.message||String(e))}
+  // Each check runs on its own, so a failure in one never hides the other.
+  const fail=(id,title,e)=>{const el=$(id);el.innerHTML=`<h2>${title}</h2><div class="verdict v-wait">Check failed</div><div class="small err">${esc(e&&e.message||String(e))}</div><div class="small">Tap the button to run it again.</div>`;el.hidden=false};
+  let bad=0;
+  try{const u=await upbitScan(bal,set);renderUpbit(u)}catch(e){bad++;fail('upbit','Upbit fade',e)}
+  try{const w=await winnerScan(bal,set);renderWinner(w)}catch(e){bad++;fail('winner','Buy the winner',e)}
+  if(bad){stat.classList.add('err');set(bad===2?'Both checks failed. Check your connection and try again.':'One check failed. Its card says why.')}
+  else set('Scanned '+show(Date.now())+' Melbourne.');
   btn.disabled=false;btn.textContent='Run scans again';
 });
 window.__scan={winnerScan,upbitScan,melDay,boundary7};
